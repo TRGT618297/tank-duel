@@ -365,7 +365,7 @@ setInterval(() => {
     io.emit('updateExplosions', explosions);
 }, 1000 / 60);
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
     console.log('========================================');
     console.log('Сервер запущен на http://localhost:3000');
