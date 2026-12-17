@@ -94,13 +94,25 @@ socket.on('init', (data) => {
     myTankAlive = true;
     gameOver = false;
     isWinner = false;
+    localPlayer = null; // Сбрасываем при инициализации
     renderHearts(100);
     renderScoreboard();
     updateMapInfo();
 });
 
+let localPlayer = null;
+
 socket.on('updatePlayers', (data) => { 
     players = data; 
+    if (myId && players[myId]) {
+        if (!localPlayer) {
+            localPlayer = { ...players[myId] };
+        }
+        localPlayer.angle = players[myId].angle;
+        localPlayer.turretAngle = players[myId].turretAngle;
+        localPlayer.alive = players[myId].alive;
+        localPlayer.hp = players[myId].hp;
+    }
     renderScoreboard();
 });
 socket.on('updateBullets', (data) => { bullets = data; });
@@ -168,21 +180,25 @@ const rotationSpeed = 0.03;
 function update() {
     if (!myId || !players[myId] || !players[myId].alive || gameOver) return;
 
-    let myTank = players[myId];
-    let newX = myTank.x;
-    let newY = myTank.y;
+    // Инициализируем локальную копию если нужно
+    if (!localPlayer) {
+        localPlayer = { ...players[myId] };
+    }
+
+    let newX = localPlayer.x;
+    let newY = localPlayer.y;
     let moved = false;
 
-    if (keys['ArrowLeft'] || keys['KeyA']) { myTank.angle -= rotationSpeed; moved = true; }
-    if (keys['ArrowRight'] || keys['KeyD']) { myTank.angle += rotationSpeed; moved = true; }
+    if (keys['ArrowLeft'] || keys['KeyA']) { localPlayer.angle -= rotationSpeed; moved = true; }
+    if (keys['ArrowRight'] || keys['KeyD']) { localPlayer.angle += rotationSpeed; moved = true; }
     if (keys['ArrowUp'] || keys['KeyW']) {
-        newX += Math.cos(myTank.angle) * tankSpeed;
-        newY += Math.sin(myTank.angle) * tankSpeed;
+        newX += Math.cos(localPlayer.angle) * tankSpeed;
+        newY += Math.sin(localPlayer.angle) * tankSpeed;
         moved = true;
     }
     if (keys['ArrowDown'] || keys['KeyS']) {
-        newX -= Math.cos(myTank.angle) * tankSpeed;
-        newY -= Math.sin(myTank.angle) * tankSpeed;
+        newX -= Math.cos(localPlayer.angle) * tankSpeed;
+        newY -= Math.sin(localPlayer.angle) * tankSpeed;
         moved = true;
     }
 
@@ -210,9 +226,9 @@ function update() {
             }
         }
         if (canMove) {
-            myTank.x = newX;
-            myTank.y = newY;
-            socket.emit('move', { x: myTank.x, y: myTank.y, angle: myTank.angle });
+            localPlayer.x = newX;
+            localPlayer.y = newY;
+            socket.emit('move', { x: localPlayer.x, y: localPlayer.y, angle: localPlayer.angle });
         }
     }
 }
@@ -252,15 +268,16 @@ function drawObstacles() {
 }
 
 function drawTank(tank, isMe) {
-    if (!tank.alive) return;
+    let drawTank = isMe && localPlayer ? localPlayer : tank;
+    if (!drawTank.alive) return;
 
     ctx.save();
-    ctx.translate(tank.x, tank.y);
-    ctx.rotate(tank.angle);
+    ctx.translate(drawTank.x, drawTank.y);
+    ctx.rotate(drawTank.angle);
     ctx.fillStyle = '#2d2d2d';
     ctx.fillRect(-30, -22, 60, 8);
     ctx.fillRect(-30, 14, 60, 8);
-    ctx.fillStyle = tank.color;
+    ctx.fillStyle = drawTank.color;
     ctx.fillRect(-28, -14, 56, 28);
     if (isMe) {
         ctx.strokeStyle = '#fff';
@@ -270,8 +287,8 @@ function drawTank(tank, isMe) {
     ctx.restore();
 
     ctx.save();
-    ctx.translate(tank.x, tank.y);
-    ctx.rotate(tank.turretAngle || 0);
+    ctx.translate(drawTank.x, drawTank.y);
+    ctx.rotate(drawTank.turretAngle || 0);
     
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -290,7 +307,7 @@ function drawTank(tank, isMe) {
     ctx.fillStyle = '#fff';
     ctx.font = '12px Arial';
     ctx.textAlign = 'center';
-    ctx.fillText(tank.name, tank.x, tank.y - 35);
+    ctx.fillText(drawTank.name, drawTank.x, drawTank.y - 35);
 }
 
 function drawBullets() {
