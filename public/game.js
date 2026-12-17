@@ -12,6 +12,7 @@ let currentMapIndex = 0;
 let mouseAngle = 0;
 let gameOver = false;
 let isWinner = false;
+let localPlayer = null;
 
 const keys = {};
 
@@ -70,6 +71,7 @@ document.getElementById('btnRematch').addEventListener('click', () => {
     document.getElementById('resultScreen').classList.remove('show');
     gameOver = false;
     isWinner = false;
+    localPlayer = null;
     socket.emit('joinGame', { name: playerName, color: playerColor });
 });
 
@@ -77,6 +79,7 @@ document.getElementById('btnChangeMap').addEventListener('click', () => {
     document.getElementById('resultScreen').classList.remove('show');
     gameOver = false;
     isWinner = false;
+    localPlayer = null;
     socket.emit('changeMap');
 });
 
@@ -94,16 +97,14 @@ socket.on('init', (data) => {
     myTankAlive = true;
     gameOver = false;
     isWinner = false;
-    localPlayer = null; // Сбрасываем при инициализации
+    localPlayer = null;
     renderHearts(100);
     renderScoreboard();
     updateMapInfo();
 });
 
-let localPlayer = null;
-
-socket.on('updatePlayers', (data) => { 
-    players = data; 
+socket.on('updatePlayers', (data) => {
+    players = data;
     if (myId && players[myId]) {
         if (!localPlayer) {
             localPlayer = { ...players[myId] };
@@ -115,6 +116,7 @@ socket.on('updatePlayers', (data) => {
     }
     renderScoreboard();
 });
+
 socket.on('updateBullets', (data) => { bullets = data; });
 socket.on('updateObstacles', (data) => { obstacles = data; });
 socket.on('updateExplosions', (data) => { explosions = data; });
@@ -138,19 +140,13 @@ socket.on('playerHit', (data) => {
     }
 });
 
-socket.on('tankDestroyed', (data) => {
-    if (data.playerId === myId) {
-        sounds.explosion.play().catch(() => {});
-    }
-});
-
 socket.on('gameOver', (data) => {
     gameOver = true;
     let resultScreen = document.getElementById('resultScreen');
     let resultTitle = document.getElementById('resultTitle');
     let resultMessage = document.getElementById('resultMessage');
     let btnChangeMap = document.getElementById('btnChangeMap');
-    
+
     if (data.winnerId === myId) {
         resultTitle.textContent = 'ПОБЕДА!';
         resultTitle.className = 'win';
@@ -170,7 +166,7 @@ socket.on('gameOver', (data) => {
         isWinner = false;
         btnChangeMap.style.display = 'none';
     }
-    
+
     resultScreen.classList.add('show');
 });
 
@@ -180,7 +176,6 @@ const rotationSpeed = 0.03;
 function update() {
     if (!myId || !players[myId] || !players[myId].alive || gameOver) return;
 
-    // Инициализируем локальную копию если нужно
     if (!localPlayer) {
         localPlayer = { ...players[myId] };
     }
@@ -268,16 +263,16 @@ function drawObstacles() {
 }
 
 function drawTank(tank, isMe) {
-    let drawTank = isMe && localPlayer ? localPlayer : tank;
-    if (!drawTank.alive) return;
+    let t = isMe && localPlayer ? localPlayer : tank;
+    if (!t.alive) return;
 
     ctx.save();
-    ctx.translate(drawTank.x, drawTank.y);
-    ctx.rotate(drawTank.angle);
+    ctx.translate(t.x, t.y);
+    ctx.rotate(t.angle);
     ctx.fillStyle = '#2d2d2d';
     ctx.fillRect(-30, -22, 60, 8);
     ctx.fillRect(-30, 14, 60, 8);
-    ctx.fillStyle = drawTank.color;
+    ctx.fillStyle = t.color;
     ctx.fillRect(-28, -14, 56, 28);
     if (isMe) {
         ctx.strokeStyle = '#fff';
@@ -287,27 +282,24 @@ function drawTank(tank, isMe) {
     ctx.restore();
 
     ctx.save();
-    ctx.translate(drawTank.x, drawTank.y);
-    ctx.rotate(drawTank.turretAngle || 0);
-    
+    ctx.translate(t.x, t.y);
+    ctx.rotate(t.turretAngle || 0);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(35, 0);
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#1a1a1a';
     ctx.stroke();
-    
     ctx.beginPath();
     ctx.arc(0, 0, 12, 0, Math.PI * 2);
     ctx.fillStyle = '#1a1a1a';
     ctx.fill();
-    
     ctx.restore();
 
     ctx.fillStyle = '#fff';
     ctx.font = '12px Arial';
     ctx.textAlign = 'center';
-    ctx.fillText(drawTank.name, drawTank.x, drawTank.y - 35);
+    ctx.fillText(t.name, t.x, t.y - 35);
 }
 
 function drawBullets() {

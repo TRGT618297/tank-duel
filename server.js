@@ -6,7 +6,10 @@ const path = require('path');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-    cors: { origin: "*" },
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST"]
+    },
     transports: ['websocket', 'polling']
 });
 
@@ -30,12 +33,11 @@ let explosions = [];
 let MAP_WIDTH = 1200;
 let MAP_HEIGHT = 800;
 
-
 const spawnPoints = [
-    { rx: 0.05, ry: 0.05 },  
-    { rx: 0.95, ry: 0.05 },  
-    { rx: 0.05, ry: 0.95 },  
-    { rx: 0.95, ry: 0.95 }   
+    { rx: 0.05, ry: 0.05 },
+    { rx: 0.95, ry: 0.05 },
+    { rx: 0.05, ry: 0.95 },
+    { rx: 0.95, ry: 0.95 }
 ];
 
 const maps = [
@@ -61,15 +63,15 @@ const maps = [
         { rx: 0.65, ry: 0.65, rw: 0.15, rh: 0.15 }
     ],
     [
-        { rx: 0.30, ry: 0.30, rw: 0.08, rh: 0.08 },  
-        { rx: 0.62, ry: 0.30, rw: 0.08, rh: 0.08 },  
-        { rx: 0.30, ry: 0.62, rw: 0.08, rh: 0.08 },  
-        { rx: 0.62, ry: 0.62, rw: 0.08, rh: 0.08 },  
-        { rx: 0.46, ry: 0.46, rw: 0.08, rh: 0.08 },  
-        { rx: 0.10, ry: 0.45, rw: 0.10, rh: 0.04 }, 
-        { rx: 0.80, ry: 0.45, rw: 0.10, rh: 0.04 }, 
-        { rx: 0.45, ry: 0.10, rw: 0.04, rh: 0.10 },  
-        { rx: 0.45, ry: 0.80, rw: 0.04, rh: 0.10 }   
+        { rx: 0.30, ry: 0.30, rw: 0.08, rh: 0.08 },
+        { rx: 0.62, ry: 0.30, rw: 0.08, rh: 0.08 },
+        { rx: 0.30, ry: 0.62, rw: 0.08, rh: 0.08 },
+        { rx: 0.62, ry: 0.62, rw: 0.08, rh: 0.08 },
+        { rx: 0.46, ry: 0.46, rw: 0.08, rh: 0.08 },
+        { rx: 0.10, ry: 0.45, rw: 0.10, rh: 0.04 },
+        { rx: 0.80, ry: 0.45, rw: 0.10, rh: 0.04 },
+        { rx: 0.45, ry: 0.10, rw: 0.04, rh: 0.10 },
+        { rx: 0.45, ry: 0.80, rw: 0.04, rh: 0.10 }
     ]
 ];
 
@@ -88,7 +90,6 @@ function getObstacles() {
 
 let obstacles = getObstacles();
 
-
 function isPointInObstacle(x, y) {
     for (let obs of obstacles) {
         if (x + 20 > obs.x && x - 20 < obs.x + obs.w &&
@@ -99,12 +100,11 @@ function isPointInObstacle(x, y) {
     return false;
 }
 
-
 function isPointNearPlayer(x, y, excludeId) {
     for (let id in players) {
         if (id === excludeId || !players[id].alive) continue;
         let dist = Math.hypot(x - players[id].x, y - players[id].y);
-        if (dist < 150) return true; 
+        if (dist < 150) return true;
     }
     return false;
 }
@@ -114,13 +114,11 @@ function getSafeSpawn(excludeId) {
         let sp = spawnPoints[(spawnIndex + attempt) % spawnPoints.length];
         let x = sp.rx * MAP_WIDTH;
         let y = sp.ry * MAP_HEIGHT;
-        
         if (!isPointInObstacle(x, y) && !isPointNearPlayer(x, y, excludeId)) {
             spawnIndex = (spawnIndex + attempt + 1) % spawnPoints.length;
             return { x, y };
         }
     }
-    
     let sp = spawnPoints[spawnIndex % spawnPoints.length];
     spawnIndex++;
     return { x: sp.rx * MAP_WIDTH, y: sp.ry * MAP_HEIGHT };
@@ -142,7 +140,7 @@ io.on('connection', (socket) => {
 
         let name = 'Игрок';
         let color = '#4a7c2c';
-        
+
         if (data && isValidString(data.name, 20)) name = data.name;
         if (data && isValidString(data.color, 7)) {
             const validColors = ['#4a7c2c', '#c0392b', '#2980b9', '#8e44ad', '#e67e22'];
@@ -150,7 +148,7 @@ io.on('connection', (socket) => {
         }
 
         let spawn = getSafeSpawn(socket.id);
-        
+
         players[socket.id] = {
             x: spawn.x,
             y: spawn.y,
@@ -164,7 +162,7 @@ io.on('connection', (socket) => {
             lastShot: 0
         };
 
-        console.log(`Игрок ${name} (${color}) зашёл в игру на (${Math.round(spawn.x)}, ${Math.round(spawn.y)})`);
+        console.log(`Игрок ${name} (${color}) зашёл в игру`);
 
         socket.emit('init', {
             id: socket.id,
@@ -173,7 +171,7 @@ io.on('connection', (socket) => {
             mapSize: { width: MAP_WIDTH, height: MAP_HEIGHT },
             currentMap: currentMapIndex
         });
-        
+
         socket.broadcast.emit('updatePlayers', players);
     });
 
@@ -190,7 +188,7 @@ io.on('connection', (socket) => {
         if (!players[socket.id] || !players[socket.id].alive) return;
         if (!data || !isValidNumber(data.x, 0, MAP_WIDTH) || !isValidNumber(data.y, 0, MAP_HEIGHT)) return;
 
-        if (data.x < 30 || data.x > MAP_WIDTH - 30 || 
+        if (data.x < 30 || data.x > MAP_WIDTH - 30 ||
             data.y < 30 || data.y > MAP_HEIGHT - 30) {
             return;
         }
@@ -213,7 +211,7 @@ io.on('connection', (socket) => {
         if (isValidNumber(data.angle, -Math.PI * 2, Math.PI * 2)) {
             players[socket.id].angle = data.angle;
         }
-        
+
         io.emit('updatePlayers', players);
     });
 
@@ -230,7 +228,7 @@ io.on('connection', (socket) => {
         let now = Date.now();
         if (now - p.lastShot < 500) return;
         p.lastShot = now;
-        
+
         let speed = 8;
         bullets[bulletId++] = {
             x: p.x + Math.cos(p.turretAngle) * 35,
@@ -247,11 +245,11 @@ io.on('connection', (socket) => {
 
     socket.on('changeMap', () => {
         if (!players[socket.id]) return;
-        
+
         currentMapIndex = (currentMapIndex + 1) % maps.length;
         currentMap = maps[currentMapIndex];
         obstacles = getObstacles();
-        
+
         for (let playerId in players) {
             let spawn = getSafeSpawn(playerId);
             players[playerId].x = spawn.x;
@@ -261,7 +259,7 @@ io.on('connection', (socket) => {
             players[playerId].angle = 0;
             players[playerId].turretAngle = 0;
         }
-        
+
         io.emit('mapChanged', { mapIndex: currentMapIndex, obstacles: obstacles });
         io.emit('updatePlayers', players);
         io.emit('newRound');
@@ -312,7 +310,7 @@ setInterval(() => {
         for (let pId in players) {
             let p = players[pId];
             if (!p.alive) continue;
-            
+
             let dist = Math.hypot(b.x - p.x, b.y - p.y);
             if (dist < 25 && b.ownerId !== pId) {
                 p.hp -= 25;
@@ -322,14 +320,14 @@ setInterval(() => {
                         players[b.ownerId].kills++;
                     }
                     explosions.push({ x: p.x, y: p.y, radius: 10, maxRadius: 100, color: p.color });
-                    
-                    io.emit('gameOver', { 
+
+                    io.emit('gameOver', {
                         winnerId: b.ownerId,
                         loserId: pId,
-                        winnerName: players[b.ownerId].name,
+                        winnerName: players[b.ownerId] ? players[b.ownerId].name : 'Игрок',
                         loserName: p.name
                     });
-                    
+
                     io.emit('updatePlayers', players);
                 } else {
                     io.emit('playerHit', { targetId: pId, hp: p.hp });
@@ -369,10 +367,10 @@ setInterval(() => {
 }, 1000 / 60);
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
+
+server.listen(PORT, '0.0.0.0', () => {
     console.log('========================================');
-    console.log('Сервер запущен на http://localhost:3000');
-    console.log('Лобби: http://localhost:3000/');
-    console.log('Игра:  http://localhost:3000/game');
+    console.log(`Сервер запущен на http://localhost:${PORT}`);
+    console.log('Для LAN: используй свой IPv4-адрес и порт 3000');
     console.log('========================================');
 });
