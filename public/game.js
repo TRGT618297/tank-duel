@@ -1,6 +1,6 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const socket = io();
+const socket = io({ transports: ['websocket'] });
 
 let myId = null;
 let players = {};
@@ -162,7 +162,7 @@ socket.on('gameOver', (data) => {
     resultScreen.classList.add('show');
 });
 
-const tankSpeed = 1;
+const tankSpeed = 2.5;
 const rotationSpeed = 0.03;
 
 function update() {
